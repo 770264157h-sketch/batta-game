@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>البتّة — لعبة ورق ملكية</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --felt-dark: #09261b;
+      --felt-mid: #0f3d2b;
+      --felt-light: #175940;
+      --gold-1: #fff0b8;
+      --gold-2: #e3b84b;
+      --gold-3: #9e6b14;
+      --ivory: #fbf6e8;
+      --ivory-2: #efe3c4;
+      --crimson: #a81c2b;
+      --ink: #1a1918;
+      --card-w: clamp(66px, 19vw, 96px);
+      --card-h: calc(var(--card-w) * 1.44);
+      --anim-speed: 1;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+      background:
+        radial-gradient(circle at 50% 35%, var(--felt-light), var(--felt-mid) 58%, var(--felt-dark) 100%);
+      color: var(--ivory);
+    }
+
+    .app {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      max-width: 680px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-rows: auto auto 1fr auto auto;
+      gap: 8px;
+      padding: 10px 12px 14px;
+    }
+
+    /* الشريط العلوي */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: 16px;
+      background: rgba(6, 22, 16, 0.72);
+      border: 1px solid rgba(227, 184, 75, 0.35);
+      backdrop-filter: blur(8px);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 800;
+      font-size: 1rem;
+      color: var(--gold-1);
+    }
+
+    .scores {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.85rem;
+    }
+
+    .score-pill {
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(227, 184, 75, 0.25);
+      white-space: nowrap;
+    }
+
+    .score-pill strong {
+      color: var(--gold-1);
+    }
+
+    /* شريط التحكم بالسرعة والاهتزاز */
+    .controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding: 6px 10px;
+      border-radius: 14px;
+      background: rgba(5, 18, 13, 0.58);
+      border: 1px solid rgba(227, 184, 75, 0.2);
+      font-size: 0.78rem;
+    }
+
+    .seg-group {
+      display: inline-flex;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid rgba(227, 184, 75, 0.35);
+    }
+
+    .seg-btn, .icon-btn {
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--ivory);
+      border: none;
+      padding: 5px 10px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .seg-btn.active, .icon-btn.active {
+      background: linear-gradient(135deg, var(--gold-1), var(--gold-2));
+      color: #231704;
+    }
+
+    .right-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .icon-btn {
+      border-radius: 10px;
+      border: 1px solid rgba(227, 184, 75, 0.35);
+    }
+
+    /* يد الخصم */
+    .hand-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: calc(var(--card-h) * 0.72);
+      gap: calc(var(--card-w) * -0.32);
+      padding: 2px 6px;
+    }
+
+    .player-hand {
+      gap: calc(var(--card-w) * -0.18);
+      min-height: calc(var(--card-h) + 12px);
+    }
+
+    /* طاولة اللعب */
+    .table-area {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      border-radius: 26px;
+      border: 2px solid rgba(227, 184, 75, 0.35);
+      box-shadow:
+        inset 0 0 40px rgba(0, 0, 0, 0.45),
+        0 10px 26px rgba(0, 0, 0, 0.35);
+      padding: 12px;
+      overflow: hidden;
+    }
+
+    .status-banner {
+      font-size: 0.88rem;
+      font-weight: 700;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.42);
+      border: 1px solid rgba(227, 184, 75, 0.32);
+      color: var(--gold-1);
+      text-align: center;
+    }
+
+    .table-cards {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: var(--card-h);
+      max-height: calc(var(--card-h) * 2.15);
+      overflow-y: auto;
+      padding: 4px;
+    }
+
+    .deck-meta {
+      display: flex;
+      gap: 12px;
+      font-size: 0.78rem;
+      color: rgba(251, 246, 232, 0.82);
+    }
+
+    /* الورقة الملكية */
+    .card {
+      position: relative;
+      width: var(--card-w);
+      height: var(--card-h);
+      border-radius: 11px;
+      background: linear-gradient(160deg, var(--ivory), var(--ivory-2));
+      border: 1.5px solid var(--gold-2);
+      box-shadow:
+        0 6px 14px rgba(0, 0, 0, 0.4),
+        inset 0 0 0 1px rgba(158, 107, 20, 0.35);
+      color: var(--ink);
+      flex-shrink: 0;
+      cursor: pointer;
+      transition: transform calc(0.18s * var(--anim-speed)) ease, box-shadow 0.18s ease;
+      overflow: hidden;
+    }
+
+    .player-hand .card:hover {
+      transform: translateY(-10px);
+      box-shadow: 0 12px 20px rgba(0, 0, 0, 0.5), 0 0 0 2px var(--gold-1);
+      z-index: 5;
+    }
+
+    .card.red {
+      color: var(--crimson);
+    }
+
+    .card.back {
+      cursor: default;
+      background:
+        repeating-linear-gradient(45deg, rgba(227, 184, 75, 0.16) 0 6px, transparent 6px 12px),
+        linear-gradient(145deg, #5a121d, #24070c);
+      border: 2px solid var(--gold-2);
+    }
+
+    .card.back::after {
+      content: "✦";
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      font-size: 1.6rem;
+      color: var(--gold-1);
+      text-shadow: 0 0 10px rgba(227, 184, 75, 0.6);
+    }
+
+    .corner {
+      position: absolute;
+      top: 4px;
+      inset-inline-start: 5px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      line-height: 1;
+      font-weight: 800;
+      font-size: clamp(0.68rem, 2.2vw, 0.88rem);
+      z-index: 2;
+    }
+
+    .corner.bottom {
+      top: auto;
+      inset-inline-start: auto;
+      bottom: 4px;
+      inset-inline-end: 5px;
+      transform: rotate(180deg);
+    }
+
+    .pip-grid {
+      position: absolute;
+      inset: 22% 18%;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      place-items: center;
+      font-size: clamp(0.75rem, 2.4vw, 1.05rem);
+      line-height: 1;
+    }
+
+    .face-art {
+      position: absolute;
+      inset: 14% 11%;
+      border-radius: 7px;
+      border: 1px solid rgba(158, 107, 20, 0.55);
+      background: linear-gradient(180deg, rgba(255, 240, 184, 0.35), rgba(158, 107, 20, 0.14));
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 2px;
+    }
+
+    .face-art svg {
+      width: 100%;
+      height: 100%;
+      max-height: 78%;
+    }
+
+    .face-label {
+      font-size: 0.62rem;
+      font-weight: 800;
+      color: var(--gold-3);
+      letter-spacing: 0.3px;
+    }
+
+    .pulse-capture {
+      animation: capturePulse calc(0.35s * var(--anim-speed)) ease;
+    }
+
+    @keyframes capturePulse {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.1); box-shadow: 0 0 18px var(--gold-1); }
+      100% { transform: scale(1); }
+    }
+
+    /* نافذة نهاية الجولة */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 30;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 380px;
+      border-radius: 20px;
+      padding: 20px;
+      background: linear-gradient(165deg, #123b2a, #081e15);
+      border: 1.5px solid var(--gold-2);
+      text-align: center;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
+    }
+
+    .modal h2 {
+      margin: 0 0 8px;
+      color: var(--gold-1);
+    }
+
+    .modal p {
+      margin: 0 0 16px;
+      line-height: 1.6;
+      font-size: 0.95rem;
+    }
+
+    .primary-btn {
+      width: 100%;
+      padding: 11px 16px;
+      border-radius: 12px;
+      border: none;
+      font-size: 0.95rem;
+      font-weight: 800;
+      cursor: pointer;
+      background: linear-gradient(135deg, var(--gold-1), var(--gold-2));
+      color: #211503;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">♛ البتّة الملكية</div>
+      <div class="scores">
+        <div class="score-pill">أنت: <strong id="playerScore">0</strong></div>
+        <div class="score-pill">الخصم: <strong id="aiScore">0</strong></div>
+      </div>
+    </header>
+
+    <section class="controls" aria-label="إعدادات اللعب">
+      <div class="seg-group" role="group" aria-label="سرعة اللعب">
+        <button class="seg-btn" data-speed="slow">بطيء</button>
+        <button class="seg-btn active" data-speed="normal">عادي</button>
+        <button class="seg-btn" data-speed="fast">سريع</button>
+      </div>
+      <div class="right-actions">
+        <button class="icon-btn active" id="hapticBtn">اهتزاز: تشغيل</button>
+        <button class="icon-btn" id="restartBtn">جولة جديدة</button>
+      </div>
+    </section>
+
+    <div class="hand-row" id="aiHand" aria-label="أوراق الخصم"></div>
+
+    <main class="table-area">
+      <div class="status-banner" id="statusText">دورك — اختر ورقة للعب</div>
+      <div class="table-cards" id="tableCards" aria-label="الأوراق على الطاولة"></div>
+      <div class="deck-meta">
+        <span>المتبقي في الرزمة: <strong id="deckCount">0</strong></span>
+        <span>أوراقك المأكولة: <strong id="playerCapturedCount">0</strong></span>
+        <span>بتّاتك: <strong id="playerBasraCount">0</strong></span>
+      </div>
+    </main>
+
+    <div class="hand-row player-hand" id="playerHand" aria-label="أوراقك"></div>
+  </div>
+
+  <div class="modal-backdrop" id="endModal">
+    <div class="modal">
+      <h2 id="modalTitle">انتهت الجولة</h2>
+      <p id="modalBody"></p>
+      <button class="primary-btn" id="modalRestartBtn">العب مرة أخرى</button>
+    </div>
+  </div>
+
+  <script>
+    const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+    }
+
+    const SUITS = [
+      { key: "spades", sym: "♠", red: false },
+      { key: "hearts", sym: "♥", red: true },
+      { key: "diamonds", sym: "♦", red: true },
+      { key: "clubs", sym: "♣", red: false }
+    ];
+
+    const RANKS = [
+      { rank: "A", value: 1 },
+      { rank: "2", value: 2 },
+      { rank: "3", value: 3 },
+      { rank: "4", value: 4 },
+      { rank: "5", value: 5 },
+      { rank: "6", value: 6 },
+      { rank: "7", value: 7 },
+      { rank: "8", value: 8 },
+      { rank: "9", value: 9 },
+      { rank: "10", value: 10 },
+      { rank: "J", value: 11, face: "الولد", label: "J" },
+      { rank: "Q", value: 12, face: "البنت", label: "Q" },
+      { rank: "K", value: 13, face: "الشايب", label: "K" }
+    ];
+
+    const SPEED_MS = {
+      slow: { ai: 1100, deal: 260, mult: 1.45 },
+      normal: { ai: 650, deal: 150, mult: 1 },
+      fast: { ai: 320, deal: 75, mult: 0.6 }
+    };
+
+    const state = {
+      deck: [],
+      playerHand: [],
+      aiHand: [],
+      table: [],
+      playerCaptured: [],
+      aiCaptured: [],
+      playerBasra: 0,
+      aiBasra: 0,
+      lastCapturer: null,
+      turn: "player",
+      speed: "normal",
+      haptic: true,
+      locked: false
+    };
+
+    const el = {
+      playerHand: document.getElementById("playerHand"),
+      aiHand: document.getElementById("aiHand"),
+      tableCards: document.getElementById("tableCards"),
+      statusText: document.getElementById("statusText"),
+      deckCount: document.getElementById("deckCount"),
+      playerScore: document.getElementById("playerScore"),
+      aiScore: document.getElementById("aiScore"),
+      playerCapturedCount: document.getElementById("playerCapturedCount"),
+      playerBasraCount: document.getElementById("playerBasraCount"),
+      hapticBtn: document.getElementById("hapticBtn"),
+      restartBtn: document.getElementById("restartBtn"),
+      endModal: document.getElementById("endModal"),
+      modalTitle: document.getElementById("modalTitle"),
+      modalBody: document.getElementById("modalBody"),
+      modalRestartBtn: document.getElementById("modalRestartBtn")
+    };
+
+    // مؤثرات صوتية خفيفة عبر Web Audio API
+    let audioCtx = null;
+    function playTone(freq = 520, duration = 0.08, type = "triangle") {
+      try {
+        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (_) {}
+    }
+
+    function triggerHaptic(style = "light") {
+      if (!state.haptic) return;
+      try {
+        if (tg && tg.HapticFeedback) {
+          if (style === "success" || style === "warning") {
+            tg.HapticFeedback.notificationOccurred(style);
+          } else {
+            tg.HapticFeedback.impactOccurred(style);
+          }
+        }
+      } catch (_) {}
+      try {
+        if (navigator.vibrate) {
+          navigator.vibrate(style === "heavy" ? [35, 20, 35] : 18);
+        }
+      } catch (_) {}
+    }
+
+    function buildDeck() {
+      const deck = [];
+      for (const s of SUITS) {
+        for (const r of RANKS) {
+          deck.push({
+            id: `${r.rank}-${s.key}`,
+            rank: r.rank,
+            value: r.value,
+            face: r.face || null,
+            suit: s.key,
+            sym: s.sym,
+            red: s.red,
+            isJoker: false
+          });
+        }
+      }
+      deck.push({ id: "JK-red", rank: "JK", value: 99, face: "الجوكر", suit: "joker", sym: "★", red: true, isJoker: true });
+      deck.push({ id: "JK-gold", rank: "JK", value: 99, face: "الجوكر", suit: "joker", sym: "★", red: false, isJoker: true });
+
+      for (let i = deck.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [deck[i], deck[j]] = [deck[j], deck[i]];
+      }
+      return deck;
+    }
+
+    function faceSvg(card, color) {
+      if (card.isJoker) {
+        return `
+          <svg viewBox="0 0 100 100" aria-hidden="true">
+            <path d="M14 72 L24 30 L45 55 L50 18 L55 55 L76 30 L86 72 Z" fill="${color}" stroke="#9e6b14" stroke-width="4"/>
+            <circle cx="24" cy="26" r="6" fill="#e3b84b"/>
+            <circle cx="50" cy="14" r="7" fill="#e3b84b"/>
+            <circle cx="76" cy="26" r="6" fill="#e3b84b"/>
+          </svg>`;
+      }
+      if (card.rank === "K") {
+        return `
+          <svg viewBox="0 0 100 100" aria-hidden="true">
+            <path d="M18 36 L34 52 L50 22 L66 52 L82 36 L76 80 H24 Z" fill="${color}" stroke="#9e6b14" stroke-width="4"/>
+            <circle cx="50" cy="17" r="6" fill="#e3b84b"/>
+            <rect x="28" y="64" width="44" height="10" rx="4" fill="#e3b84b"/>
+          </svg>`;
+      }
+      if (card.rank === "Q") {
+        return `
+          <svg viewBox="0 0 100 100" aria-hidden="true">
+            <circle cx="50" cy="36" r="14" fill="${color}" stroke="#9e6b14" stroke-width="3"/>
+            <path d="M22 82 C26 56, 74 56, 78 82 Z" fill="${color}" stroke="#9e6b14" stroke-width="3"/>
+            <path d="M32 24 L50 12 L68 24" fill="none" stroke="#e3b84b" stroke-width="5"/>
+          </svg>`;
+      }
+      return `
+        <svg viewBox="0 0 100 100" aria-hidden="true">
+          <polygon points="50,16 78,52 50,86 22,52" fill="${color}" stroke="#9e6b14" stroke-width="4"/>
+          <circle cx="50" cy="52" r="10" fill="#e3b84b"/>
+        </svg>`;
+    }
+
+    function pipPositions(rank) {
+      const map = {
+        A: [4],
+        "2": [1, 7],
+        "3": [1, 4, 7],
+        "4": [0, 2, 6, 8],
+        "5": [0, 2, 4, 6, 8],
+        "6": [0, 2, 3, 5, 6, 8],
+        "7": [0, 2, 3, 4, 5, 6, 8],
+        "8": [0, 1, 2, 3, 5, 6, 7, 8],
+        "9": [0, 1, 2, 3, 4, 5, 6, 7, 8],
+        "10": [0, 1, 2, 3, 4, 5, 6, 7, 8, 4]
+      };
+      return map[rank] || [4];
+    }
+
+    function renderCard(card, { hidden = false, onClick = null } = {}) {
+      const div = document.createElement("div");
+      div.className = `card ${hidden ? "back" : (card.red ? "red" : "")}`;
+      if (hidden) return div;
+
+      const color = card.red ? "#a81c2b" : "#1a1918";
+      div.innerHTML = `
+        <div class="corner"><span>${card.rank}</span><span>${card.sym}</span></div>
+        ${
+          card.face
+            ? `<div class="face-art">${faceSvg(card, color)}<div class="face-label">${card.face} ${card.sym}</div></div>`
+            : `<div class="pip-grid">${
+                Array.from({ length: 9 }, (_, idx) =>
+                  pipPositions(card.rank).includes(idx) ? `<span>${card.sym}</span>` : `<span></span>`
+                ).join("")
+              }</div>`
+        }
+        <div class="corner bottom"><span>${card.rank}</span><span>${card.sym}</span></div>
+      `;
+      if (onClick) div.addEventListener("click", onClick);
+      return div;
+    }
+
+    function findCaptures(card, tableCards) {
+      if (!tableCards.length) return [];
+      if (card.isJoker) return [...tableCards];
+
+      const exact = tableCards.filter(t => !t.isJoker && t.value === card.value);
+      if (exact.length) return exact;
+
+      // محاولة إيجاد مجموعة مساوية لقيمة الورقة
+      const candidates = tableCards.filter(t => !t.isJoker && t.value < card.value);
+      let best = [];
+      function dfs(idx, sum, picked) {
+        if (sum === card.value && picked.length > best.length) {
+          best = [...picked];
+          return;
+        }
+        if (idx >= candidates.length || sum > card.value) return;
+        picked.push(candidates[idx]);
+        dfs(idx + 1, sum + candidates[idx].value, picked);
+        picked.pop();
+        dfs(idx + 1, sum, picked);
+      }
+      dfs(0, 0, []);
+      return best;
+    }
+
+    function computeScore(captured, basraCount) {
+      let pts = basraCount * 10;
+      for (const c of captured) {
+        if (c.isJoker) pts += 3;
+        else if (c.rank === "10" && c.suit === "diamonds") pts += 3;
+        else if (c.rank === "2" && c.suit === "clubs") pts += 2;
+        else if (c.value === 1) pts += 1;
+      }
+      return pts;
+    }
+
+    function render() {
+      el.aiHand.innerHTML = "";
+      state.aiHand.forEach(() => el.aiHand.appendChild(renderCard(null, { hidden: true })));
+
+      el.tableCards.innerHTML = "";
+      state.table.forEach(c => el.tableCards.appendChild(renderCard(c)));
+
+      el.playerHand.innerHTML = "";
+      state.playerHand.forEach(card => {
+        el.playerHand.appendChild(
+          renderCard(card, {
+            onClick: () => playTurn("player", card)
+          })
+        );
+      });
+
+      el.deckCount.textContent = state.deck.length;
+      el.playerCapturedCount.textContent = state.playerCaptured.length;
+      el.playerBasraCount.textContent = state.playerBasra;
+      el.playerScore.textContent = computeScore(state.playerCaptured, state.playerBasra);
+      el.aiScore.textContent = computeScore(state.aiCaptured, state.aiBasra);
+    }
+
+    function sleep(ms) {
+      return new Promise(res => setTimeout(res, ms));
+    }
+
+    async function playTurn(who, card) {
+      if (state.locked || state.turn !== who) return;
+      state.locked = true;
+
+      const hand = who === "player" ? state.playerHand : state.aiHand;
+      const idx = hand.findIndex(c => c.id === card.id);
+      if (idx === -1) {
+        state.locked = false;
+        return;
+      }
+      hand.splice(idx, 1);
+
+      const captured = findCaptures(card, state.table);
+      if (captured.length) {
+        const ids = new Set(captured.map(c => c.id));
+        state.table = state.table.filter(c => !ids.has(c.id));
+        const wonCards = [...captured, card];
+        const isBasra = state.table.length === 0 && !card.isJoker;
+
+        if (who === "player") {
+          state.playerCaptured.push(...wonCards);
+          if (isBasra) state.playerBasra += 1;
+          triggerHaptic(isBasra ? "heavy" : "medium");
+          playTone(isBasra ? 880 : 620, 0.14, "triangle");
+          el.statusText.textContent = isBasra ? "بتّة! جمعت كل الطاولة (+10)" : `أكلت ${wonCards.length} أوراق`;
+        } else {
+          state.aiCaptured.push(...wonCards);
+          if (isBasra) state.aiBasra += 1;
+          triggerHaptic("light");
+          playTone(360, 0.1, "sine");
+          el.statusText.textContent = isBasra ? "الخصم سجّل بتّة!" : `الخصم أكل ${wonCards.length} أوراق`;
+        }
+        state.lastCapturer = who;
+      } else {
+        state.table.push(card);
+        playTone(460, 0.06, "triangle");
+        el.statusText.textContent = who === "player" ? "نزّلت ورقة على الطاولة" : "الخصم نزّل ورقة";
+      }
+
+      render();
+
+      // إعادة التوزيع إذا انتهت الأيدي وبقيت أوراق في الرزمة
+      if (state.playerHand.length === 0 && state.aiHand.length === 0 && state.deck.length > 0) {
+        const dealDelay = SPEED_MS[state.speed].deal;
+        for (let i = 0; i < 4 && state.deck.length > 0; i++) {
+          if (state.deck.length) state.playerHand.push(state.deck.pop());
+          if (state.deck.length) state.aiHand.push(state.deck.pop());
+          render();
+          await sleep(dealDelay);
+        }
+      }
+
+      // نهاية الجولة
+      if (state.playerHand.length === 0 && state.aiHand.length === 0 && state.deck.length === 0) {
+        if (state.table.length && state.lastCapturer) {
+          if (state.lastCapturer === "player") state.playerCaptured.push(...state.table);
+          else state.aiCaptured.push(...state.table);
+          state.table = [];
+        }
+        render();
+        const pPts = computeScore(state.playerCaptured, state.playerBasra);
+        const aPts = computeScore(state.aiCaptured, state.aiBasra);
+        el.modalTitle.textContent = pPts > aPts ? "مبروك! فزت بالجولة" : (aPts > pPts ? "الخصم فاز بالجولة" : "تعادل جميل");
+        el.modalBody.textContent = `نقاطك: ${pPts} (بتّاتك: ${state.playerBasra}) — نقاط الخصم: ${aPts} (بتّاته: ${state.aiBasra})`;
+        el.endModal.classList.add("open");
+        triggerHaptic(pPts >= aPts ? "success" : "warning");
+        state.locked = false;
+        return;
+      }
+
+      state.turn = who === "player" ? "ai" : "player";
+      state.locked = false;
+
+      if (state.turn === "ai") {
+        el.statusText.textContent = "الخصم يفكّر...";
+        await sleep(SPEED_MS[state.speed].ai);
+        const aiCard = chooseAiCard();
+        if (aiCard) playTurn("ai", aiCard);
+      } else {
+        el.statusText.textContent = "دورك — اختر ورقة للعب";
+      }
+    }
+
+    function chooseAiCard() {
+      if (!state.aiHand.length) return null;
+      let bestCard = null;
+      let bestGain = -1;
+      for (const c of state.aiHand) {
+        const cap = findCaptures(c, state.table);
+        const gain = c.isJoker ? state.table.length : cap.length;
+        if (gain > bestGain) {
+          bestGain = gain;
+          bestCard = c;
+        }
+      }
+      if (bestGain > 0 && bestCard) return bestCard;
+      const nonJoker = state.aiHand.filter(c => !c.isJoker);
+      return (nonJoker.length ? nonJoker : state.aiHand)[0];
+    }
+
+    function startGame() {
+      el.endModal.classList.remove("open");
+      state.deck = buildDeck();
+      state.playerHand = state.deck.splice(0, 4);
+      state.aiHand = state.deck.splice(0, 4);
+      state.table = state.deck.splice(0, 4);
+      state.playerCaptured = [];
+      state.aiCaptured = [];
+      state.playerBasra = 0;
+      state.aiBasra = 0;
+      state.lastCapturer = null;
+      state.turn = "player";
+      state.locked = false;
+      el.statusText.textContent = "دورك — اختر ورقة للعب";
+      render();
+    }
+
+    document.querySelectorAll(".seg-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".seg-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.speed = btn.dataset.speed;
+        document.documentElement.style.setProperty("--anim-speed", SPEED_MS[state.speed].mult);
+        triggerHaptic("light");
+      });
+    });
+
+    el.hapticBtn.addEventListener("click", () => {
+      state.haptic = !state.haptic;
+      el.hapticBtn.classList.toggle("active", state.haptic);
+      el.hapticBtn.textContent = state.haptic ? "اهتزاز: تشغيل" : "اهتزاز: إيقاف";
+      if (state.haptic) triggerHaptic("light");
+    });
+
+    el.restartBtn.addEventListener("click", startGame);
+    el.modalRestartBtn.addEventListener("click", startGame);
+
+    startGame();
+  </script>
+</body>
+</html>
